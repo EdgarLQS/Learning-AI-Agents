@@ -3,3 +3,7 @@
 .obsidian/core-plugins.json
 .obsidian/graph.json
 .obsidian/workspace.json
+
+# 本地学习实验
+__pycache__/
+*.gguf

@@ -8,13 +8,7 @@ LLM 的训练通常分为三个阶段：
 预训练 (Pretraining) → 监督微调 (SFT) → 对齐微调 (RLHF/DPO)
 ```
 
-### 训练数据规模
-
-| 阶段 | 数据量 | 成本 |
-|------|--------|------|
-| 预训练 | 兆亿级 tokens | 数百万-数亿美元 |
-| SFT | 百万级样本 | 数十万-数百万美元 |
-| RLHF | 十万级偏好对 | 数万-数十万美元 |
+这是一条常见路线。实际训练还可能包含继续预训练、蒸馏、基于可验证奖励的强化学习等步骤。先分清每个阶段的输入数据、优化目标与评估办法。
 
 ## 6.2 预训练（Pretraining）
 
@@ -36,24 +30,20 @@ LLM 的训练通常分为三个阶段：
 
 ### 训练数据量
 
-| 模型 | 训练 token 数 |
-|------|--------------|
-| GPT-3 | 175B |
-| GPT-3.5 | ~300B |
-| GPT-4 | ~1-2T |
-| LLaMA 3 8B | 15T |
-| LLaMA 3 70B | 15T |
+参数量描述模型规模，训练 token 数描述模型读过多少数据。例如 [GPT-3 原论文](https://arxiv.org/abs/2005.14165)的最大模型有 1750 亿参数，训练约 3000 亿 token。阅读新模型报告时，分开记录这两个数字以及数据来源、去重办法、评测污染风险。
 
 ### 训练目标
 
-```
-输入序列: "今天天气很好，我们去"
-目标: "去公园散步"
+为了演示，假设每个汉字是一个 token。把同一条序列错开一位，得到监督信号。
 
-Loss = CrossEntropy(predicted_token_id, actual_token_id)
-
-训练目标：最小化 Loss，使预测更准确
+```text
+输入       今  天  天  气  很
+预测目标   天  天  气  很  好
 ```
+
+因果掩码让各位置只能使用当前位置及之前的信息。模型在每个位置输出整个词表上的分数（logits）。对分数做 softmax，取正确下一词的概率，求负对数，再对所有有效位置平均，就是这里的交叉熵。若正确词的概率从 0.1 提高到 0.5，单个位置的损失从约 2.30 降至 0.69。
+
+在[字符预测练习](../../labs/README.md)中，先用相邻字符计数估计这个分布，再想想如何利用更早的上下文。
 
 ### 训练过程
 
@@ -209,29 +199,22 @@ def ppo_loss(policy_logits, old_logits, advantages, response_mask):
 
 ## 6.6 DPO（Direct Preference Optimization）
 
-### RLHF 的简化版本
+### 同一问题下，怎样让模型更偏好回答 A？
 
-不需要单独的奖励模型，直接使用偏好数据进行优化：
+标准 DPO 使用偏好对和固定参考模型。对同一提示词，分别计算策略模型和参考模型对两个回答的条件对数概率。只累加回答位置的 token 对数概率，排除提示词和填充。
 
 ```python
-# DPO 损失函数
-def dpo_loss(policy_logits, chosen_logits, rejected_logits):
-    """
-    chosen: 人类选择的响应
-    rejected: 人类拒绝的响应
-    """
-    # 最大化chosen与rejected的差异
-    loss = -log(sigmoid(chosen_logits - rejected_logits))
+# 每个输入张量形状为 [batch]，参考模型的值已停止梯度
+import torch.nn.functional as F
+
+def dpo_loss(pi_chosen, pi_rejected, ref_chosen, ref_rejected, beta=0.1):
+    gap = (pi_chosen - pi_rejected) - (ref_chosen - ref_rejected)
+    return -F.logsigmoid(beta * gap).mean()
 ```
 
-### DPO vs RLHF
+自检时令策略模型和参考模型完全一致，损失应为 ln(2)。固定参考模型后，提高策略对优选回答的相对偏好，损失会降低。
 
-| 方面 | RLHF | DPO |
-|------|------|-----|
-| 训练复杂度 | 高（需要PPO） | 低（简单SFT） |
-| 奖励模型 | 需要 | 不需要 |
-| 效果 | 好 | 相当或更好 |
-| 稳定性 | 难调优 | 更稳定 |
+SFT 在示范回答上提高似然。标准 DPO 从成对偏好学习，省去了经典 PPO 式 RLHF 中单独训练奖励模型及在线采样优化的步骤。效果取决于数据和任务。参见 [DPO 论文式 7](https://arxiv.org/abs/2305.18290)。
 
 ## 6.7 训练稳定性
 
