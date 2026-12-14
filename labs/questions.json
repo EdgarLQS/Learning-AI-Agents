@@ -1,0 +1,12 @@
+[
+  {"question":"KV Cache 缓存了什么？", "source":"07-推理与采样策略.md", "evidence":"缓存已计算的 Key 和 Value"},
+  {"question":"Top-p 采样中，p 为 0.9 的例子要保留哪几个词？", "source":"07-推理与采样策略.md", "evidence":"保留集合"},
+  {"question":"DPO 如何利用参考模型？", "source":"06-LLM-训练过程.md", "evidence":"固定参考模型"},
+  {"question":"什么是抽象语法树？", "source":"03-AST代码分析.md", "evidence":"抽象语法树"},
+  {"question":"初步检索之后，重排序有什么用？", "source":"03-RAG检索增强.md", "evidence":"初步检索返回的结果"},
+  {"question":"如何用检查点从中断处继续长任务？", "source":"04-长任务稳定性.md", "evidence":"加载检查点"},
+  {"question":"缩放点积注意力为什么要除以 √d_k？", "source":"05-Attention-机制.md", "evidence":"进入饱和区"},
+  {"question":"RoPE 如何表示相对位置？", "source":"03-Transformer-架构.md", "evidence":"旋转位置编码"},
+  {"question":"本仓库作者上个月实际支付的模型 API 账单是多少元？", "source":null},
+  {"question":"这个项目线上服务昨天的 P95 延迟是多少毫秒？", "source":null}
+]
